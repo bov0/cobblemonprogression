@@ -75,3 +75,40 @@ métodos sin LevelRequirement no reciben un mínimo inventado.
 
 Solo se aplica a PlayerSpawner. Los equipos de entrenadores, comandos y otros
 spawners quedan fuera de esta comprobación.
+
+
+VERSION 0.1.5 - CONTROL DE LEGENDARIOS, MÍTICOS Y ULTRAENTES
+
+Por defecto quedan bloqueados los Pokémon con etiquetas oficiales de Cobblemon:
+- legendary (incluye restricted, legendarios restringidos)
+- mythical (singulares / míticos)
+- ultra_beast (Ultraentes)
+
+Este filtro se aplica únicamente a los spawns naturales de PlayerSpawner.
+No modifica equipos de entrenadores, gimnasios, Alto Mando ni Pokémon creados
+mediante comandos. No sustituye ni modifica los datapacks/pools de Cobbleverse.
+
+COMANDOS NUEVOS (OPERATOR NIVEL 2)
+/cobbleprogress special status
+/cobbleprogress special all on
+/cobbleprogress special all off
+/cobbleprogress special category legendary on|off|default
+/cobbleprogress special category mythical on|off|default
+/cobbleprogress special category ultra_beast on|off|default
+/cobbleprogress special pokemon <especie> on|off|default
+
+Prioridad de configuración:
+1. Ajuste individual de especie.
+2. Ajuste de categoría.
+3. Ajuste global.
+
+"all on" y "all off" establecen el estado global y borran las excepciones previas.
+"default" elimina la excepción de la especie/categoría y hace que herede el nivel
+superior. Los cambios se guardan en cobbleprogress.json.
+
+IMPORTANTE:
+Esta versión se entrega como proyecto fuente. Debe compilarse con Java 21 y el
+Cobblemon-fabric-1.8.4+1.21.1.jar dentro de libs/Cobblemon.jar. No se ha podido
+compilar ni probar en ejecución en este entorno porque el JAR de Cobblemon no
+está incluido en el archivo fuente adjunto. La clasificación usa las etiquetas
+oficiales legendary, restricted, mythical y ultra_beast de Cobblemon 1.8.4.

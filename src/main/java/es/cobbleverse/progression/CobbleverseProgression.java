@@ -37,6 +37,12 @@ public final class CobbleverseProgression implements ModInitializer {
                 return;
             }
 
+            // Legendary, mythical and Ultra Beast species are disabled by default.
+            if (!ProgressionManager.isSpecialAllowed(server, pokemon.getPokemon())) {
+                event.cancel();
+                return;
+            }
+
             // Reject evolved species below the level required by Cobblemon's
             // actual evolution data. This only applies to natural PlayerSpawner spawns.
             int minimumEvolutionLevel = ProgressionManager.getMinimumEvolutionLevel(pokemon.getPokemon());

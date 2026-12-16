@@ -42,7 +42,9 @@ public final class ProgressionCommands {
                     String capText = levelCap == null ? "sin límite" : String.valueOf(levelCap);
                     context.getSource().sendFeedback(() -> Text.literal(
                             "[Cobbleverse] Desbloqueado hasta " + regionName(generation)
-                                    + " (Gen " + generation + "). Nivel máximo de spawn natural: " + capText + "."), false);
+                                    + " (Gen " + generation + "). Nivel máximo de spawn natural: " + capText
+                                    + ". Pokémon especiales globalmente: "
+                                    + (ProgressionManager.areAllSpecialEnabled(server) ? "habilitados" : "bloqueados") + "."), false);
                     return 1;
                 }))
                 .then(literal("unlock")
@@ -83,6 +85,76 @@ public final class ProgressionCommands {
                                     "[Cobbleverse] Límite de nivel de los spawns naturales desactivado."), true);
                             return 1;
                         })))
+                .then(literal("special")
+                        .then(literal("status").executes(context -> {
+                            var server = context.getSource().getServer();
+                            context.getSource().sendFeedback(() -> Text.literal(
+                                    "[Cobbleverse] Pokémon especiales: " +
+                                    (ProgressionManager.areAllSpecialEnabled(server) ? "TODOS habilitados" : "bloqueados por defecto") +
+                                    ". Categorías: legendary, mythical, ultra_beast. Los ajustes individuales tienen prioridad."), false);
+                            return 1;
+                        }))
+                        .then(literal("all")
+                                .then(literal("on").executes(context -> {
+                                    ProgressionManager.setAllSpecial(context.getSource().getServer(), true);
+                                    context.getSource().sendFeedback(() -> Text.literal(
+                                            "[Cobbleverse] Todos los Pokémon legendarios, míticos y Ultraentes habilitados."), true);
+                                    return 1;
+                                }))
+                                .then(literal("off").executes(context -> {
+                                    ProgressionManager.setAllSpecial(context.getSource().getServer(), false);
+                                    context.getSource().sendFeedback(() -> Text.literal(
+                                            "[Cobbleverse] Todos los Pokémon especiales bloqueados. Se han borrado excepciones anteriores."), true);
+                                    return 1;
+                                })))
+                        .then(literal("category")
+                                .then(argument("category", StringArgumentType.word())
+                                        .suggests((context, builder) -> CommandSource.suggestMatching(
+                                                java.util.List.of("legendary", "mythical", "ultra_beast"), builder))
+                                        .then(literal("on").executes(context -> {
+                                            String category = StringArgumentType.getString(context, "category");
+                                            ProgressionManager.setSpecialCategory(context.getSource().getServer(), category, true);
+                                            context.getSource().sendFeedback(() -> Text.literal(
+                                                    "[Cobbleverse] Categoría " + category + " habilitada."), true);
+                                            return 1;
+                                        }))
+                                        .then(literal("off").executes(context -> {
+                                            String category = StringArgumentType.getString(context, "category");
+                                            ProgressionManager.setSpecialCategory(context.getSource().getServer(), category, false);
+                                            context.getSource().sendFeedback(() -> Text.literal(
+                                                    "[Cobbleverse] Categoría " + category + " bloqueada."), true);
+                                            return 1;
+                                        }))
+                                        .then(literal("default").executes(context -> {
+                                            String category = StringArgumentType.getString(context, "category");
+                                            ProgressionManager.clearSpecialCategory(context.getSource().getServer(), category);
+                                            context.getSource().sendFeedback(() -> Text.literal(
+                                                    "[Cobbleverse] Categoría " + category + " vuelve a heredar el ajuste global."), true);
+                                            return 1;
+                                        }))))
+                        .then(literal("pokemon")
+                                .then(argument("species", StringArgumentType.word())
+                                        .then(literal("on").executes(context -> {
+                                            String species = StringArgumentType.getString(context, "species");
+                                            ProgressionManager.setSpecialSpecies(context.getSource().getServer(), species, true);
+                                            context.getSource().sendFeedback(() -> Text.literal(
+                                                    "[Cobbleverse] Excepción individual: " + species + " habilitado."), true);
+                                            return 1;
+                                        }))
+                                        .then(literal("off").executes(context -> {
+                                            String species = StringArgumentType.getString(context, "species");
+                                            ProgressionManager.setSpecialSpecies(context.getSource().getServer(), species, false);
+                                            context.getSource().sendFeedback(() -> Text.literal(
+                                                    "[Cobbleverse] Excepción individual: " + species + " bloqueado."), true);
+                                            return 1;
+                                        }))
+                                        .then(literal("default").executes(context -> {
+                                            String species = StringArgumentType.getString(context, "species");
+                                            ProgressionManager.clearSpecialSpecies(context.getSource().getServer(), species);
+                                            context.getSource().sendFeedback(() -> Text.literal(
+                                                    "[Cobbleverse] " + species + " vuelve a heredar el ajuste de su categoría."), true);
+                                            return 1;
+                                        })))))
                 .then(literal("reset").executes(context -> {
                     ProgressionManager.reset(context.getSource().getServer());
                     context.getSource().sendFeedback(() -> Text.literal(

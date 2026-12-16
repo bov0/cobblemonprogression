@@ -25,8 +25,15 @@ import java.util.regex.Pattern;
 public final class ProgressionManager {
     private static final Map<MinecraftServer, Integer> UNLOCKED = new IdentityHashMap<>();
     private static final Map<MinecraftServer, Integer> LEVEL_CAPS = new IdentityHashMap<>();
+    private static final Map<MinecraftServer, Boolean> SPECIAL_ALL = new IdentityHashMap<>();
+    private static final Map<MinecraftServer, Map<String, Boolean>> SPECIAL_CATEGORIES = new IdentityHashMap<>();
+    private static final Map<MinecraftServer, Map<String, Boolean>> SPECIAL_SPECIES = new IdentityHashMap<>();
     private static final Pattern SAVED_GENERATION = Pattern.compile("\\\"unlockedGeneration\\\"\\s*:\\s*(\\d+)");
     private static final Pattern SAVED_LEVEL_CAP = Pattern.compile("\\\"levelCap\\\"\\s*:\\s*(null|\\d+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SAVED_SPECIAL_ALL = Pattern.compile("\"specialAllEnabled\"\\s*:\\s*(true|false)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SAVED_SPECIAL_CATEGORIES = Pattern.compile("\"specialCategories\"\\s*:\\s*\\{([^}]*)\\}", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SAVED_SPECIAL_SPECIES = Pattern.compile("\"specialSpecies\"\\s*:\\s*\\{([^}]*)\\}", Pattern.CASE_INSENSITIVE);
+    private static final Pattern JSON_BOOLEAN_ENTRY = Pattern.compile("\"([^\"]+)\"\\s*:\\s*(true|false)", Pattern.CASE_INSENSITIVE);
     private static final Pattern GENERATION_LABEL = Pattern.compile("^gen([1-9])[a-z]?$", Pattern.CASE_INSENSITIVE);
 
     private ProgressionManager() {
@@ -57,11 +64,32 @@ public final class ProgressionManager {
         } else {
             LEVEL_CAPS.put(server, levelCap);
         }
+
+        boolean allEnabled = false;
+        Map<String, Boolean> categories = new java.util.LinkedHashMap<>();
+        Map<String, Boolean> species = new java.util.LinkedHashMap<>();
+        if (Files.isRegularFile(file)) {
+            try {
+                String json = Files.readString(file, StandardCharsets.UTF_8);
+                Matcher allMatcher = SAVED_SPECIAL_ALL.matcher(json);
+                if (allMatcher.find()) allEnabled = Boolean.parseBoolean(allMatcher.group(1));
+                readBooleanMap(json, SAVED_SPECIAL_CATEGORIES, categories);
+                readBooleanMap(json, SAVED_SPECIAL_SPECIES, species);
+            } catch (Exception exception) {
+                System.err.println("[Cobbleverse Progression] No se pudo leer la configuración de Pokémon especiales: " + exception.getMessage());
+            }
+        }
+        SPECIAL_ALL.put(server, allEnabled);
+        SPECIAL_CATEGORIES.put(server, categories);
+        SPECIAL_SPECIES.put(server, species);
     }
 
     public static void unload(MinecraftServer server) {
         UNLOCKED.remove(server);
         LEVEL_CAPS.remove(server);
+        SPECIAL_ALL.remove(server);
+        SPECIAL_CATEGORIES.remove(server);
+        SPECIAL_SPECIES.remove(server);
     }
 
     public static int getUnlockedGeneration(MinecraftServer server) {
@@ -91,6 +119,91 @@ public final class ProgressionManager {
     public static void reset(MinecraftServer server) {
         UNLOCKED.put(server, 1);
         save(server);
+    }
+
+    public static boolean areAllSpecialEnabled(MinecraftServer server) {
+        return SPECIAL_ALL.getOrDefault(server, false);
+    }
+
+    public static void setAllSpecial(MinecraftServer server, boolean enabled) {
+        SPECIAL_ALL.put(server, enabled);
+        SPECIAL_CATEGORIES.put(server, new java.util.LinkedHashMap<>());
+        SPECIAL_SPECIES.put(server, new java.util.LinkedHashMap<>());
+        save(server);
+    }
+
+    public static void setSpecialCategory(MinecraftServer server, String category, boolean enabled) {
+        SPECIAL_CATEGORIES.computeIfAbsent(server, ignored -> new java.util.LinkedHashMap<>())
+                .put(normalizeKey(category), enabled);
+        save(server);
+    }
+
+    public static void setSpecialSpecies(MinecraftServer server, String species, boolean enabled) {
+        SPECIAL_SPECIES.computeIfAbsent(server, ignored -> new java.util.LinkedHashMap<>())
+                .put(normalizeKey(species), enabled);
+        save(server);
+    }
+
+    public static void clearSpecialCategory(MinecraftServer server, String category) {
+        SPECIAL_CATEGORIES.computeIfAbsent(server, ignored -> new java.util.LinkedHashMap<>())
+                .remove(normalizeKey(category));
+        save(server);
+    }
+
+    public static void clearSpecialSpecies(MinecraftServer server, String species) {
+        SPECIAL_SPECIES.computeIfAbsent(server, ignored -> new java.util.LinkedHashMap<>())
+                .remove(normalizeKey(species));
+        save(server);
+    }
+
+    public static boolean isSpecialAllowed(MinecraftServer server, Pokemon pokemon) {
+        if (pokemon == null || pokemon.getSpecies() == null) return true;
+        Set<String> labels = pokemon.getSpecies().getLabels();
+        if (labels == null) return true;
+
+        String speciesName = normalizeKey(pokemon.getSpecies().getName());
+        String speciesPath = normalizeKey(pokemon.getSpecies().getResourceIdentifier().getPath());
+        Map<String, Boolean> individual = SPECIAL_SPECIES.getOrDefault(server, java.util.Map.of());
+        if (individual.containsKey(speciesName)) return individual.get(speciesName);
+        if (individual.containsKey(speciesPath)) return individual.get(speciesPath);
+
+        Map<String, Boolean> categories = SPECIAL_CATEGORIES.getOrDefault(server, java.util.Map.of());
+        if (labels.contains("legendary") || labels.contains("restricted")) {
+            return categories.getOrDefault("legendary", areAllSpecialEnabled(server));
+        }
+        if (labels.contains("mythical")) {
+            return categories.getOrDefault("mythical", areAllSpecialEnabled(server));
+        }
+        if (labels.contains("ultra_beast")) {
+            return categories.getOrDefault("ultra_beast", areAllSpecialEnabled(server));
+        }
+        return true;
+    }
+
+    private static String normalizeKey(String value) {
+        if (value == null) return "";
+        return value.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+
+    private static void readBooleanMap(String json, Pattern objectPattern, Map<String, Boolean> destination) {
+        Matcher objectMatcher = objectPattern.matcher(json);
+        if (!objectMatcher.find()) return;
+        Matcher entryMatcher = JSON_BOOLEAN_ENTRY.matcher(objectMatcher.group(1));
+        while (entryMatcher.find()) {
+            destination.put(normalizeKey(entryMatcher.group(1)), Boolean.parseBoolean(entryMatcher.group(2)));
+        }
+    }
+
+    private static void appendBooleanMap(StringBuilder json, Map<String, Boolean> values) {
+        json.append("{");
+        boolean first = true;
+        for (Map.Entry<String, Boolean> entry : values.entrySet()) {
+            if (!first) json.append(", ");
+            first = false;
+            json.append("\n    \"").append(entry.getKey()).append("\": ").append(entry.getValue());
+        }
+        if (!values.isEmpty()) json.append("\n  ");
+        json.append("}");
     }
 
     public static int getGeneration(PokemonEntity pokemon) {
@@ -222,10 +335,17 @@ public final class ProgressionManager {
     private static void save(MinecraftServer server) {
         Path file = getFile(server);
         Integer levelCap = LEVEL_CAPS.get(server);
-        String json = "{\n  \"unlockedGeneration\": " + getUnlockedGeneration(server)
-                + ",\n  \"levelCap\": " + (levelCap == null ? "null" : levelCap) + "\n}\n";
+        StringBuilder json = new StringBuilder("{\n  \"unlockedGeneration\": ")
+                .append(getUnlockedGeneration(server))
+                .append(",\n  \"levelCap\": ").append(levelCap == null ? "null" : levelCap)
+                .append(",\n  \"specialAllEnabled\": ").append(areAllSpecialEnabled(server))
+                .append(",\n  \"specialCategories\": ");
+        appendBooleanMap(json, SPECIAL_CATEGORIES.getOrDefault(server, java.util.Map.of()));
+        json.append(",\n  \"specialSpecies\": ");
+        appendBooleanMap(json, SPECIAL_SPECIES.getOrDefault(server, java.util.Map.of()));
+        json.append("\n}\n");
         try {
-            Files.writeString(file, json, StandardCharsets.UTF_8);
+            Files.writeString(file, json.toString(), StandardCharsets.UTF_8);
         } catch (IOException exception) {
             System.err.println("[Cobbleverse Progression] No se pudo guardar cobbleprogress.json: " + exception.getMessage());
         }

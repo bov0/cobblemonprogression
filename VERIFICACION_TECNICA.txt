@@ -1,49 +1,14 @@
-COMPROBACIONES REALIZADAS SOBRE Cobblemon-fabric-1.8.4+1.21.1.jar
+VERIFICACION TECNICA - v0.1.5
 
-1) fabric.mod.json del JAR:
-   - Cobblemon 1.8.4+1.21.1
-   - Fabric Loader >= 0.17.2
-   - Fabric API >= 0.116.6+1.21.1
-   - Java 21
+Cambios:
+- Añadido bloqueo por defecto de especies con labels legendary, restricted,
+  mythical y ultra_beast.
+- Añadidos interruptores globales, por categoría y por especie.
+- Los ajustes individuales prevalecen sobre categoría; categoría prevalece
+  sobre global.
+- Persistencia de ajustes en cobbleprogress.json.
+- Filtro ejecutado dentro del mismo evento ENTITY_SPAWN y solo para PlayerSpawner.
+- Entrenadores, gimnasios, Alto Mando, comandos y otros spawners permanecen fuera.
 
-2) API de especies:
-   - PokemonEntity.getPokemon()
-   - Pokemon.getSpecies()
-   - Species.getLabels()
-   - Las etiquetas oficiales incluyen gen1...gen9 y variantes como gen7b/gen8a.
-   - La extracción del mod usa el número que sigue a "gen", por lo que también reconoce esas variantes.
-
-3) API de aparición:
-   - CobblemonEvents.ENTITY_SPAWN es un CancelableObservable de SpawnEvent.
-   - SpawnEvent expone getEntity(), getSpawner() y cancel().
-   - PlayerSpawner es el spawner que Cobblemon construye para el spawn natural alrededor de cada jugador.
-   - SingleEntitySpawnAction.run() emite ENTITY_SPAWN y comprueba isCanceled() antes de añadir la entidad al mundo.
-
-Esto valida la ruta de API inspeccionada en el JAR, pero no sustituye una compilación Gradle ni una prueba dentro del modpack Cobbleverse.
-
-4) Corrección de compilación v0.1.1:
-   - WorldSavePath en Yarn 1.21.1+build.3 pertenece a net.minecraft.util, no a net.minecraft.world.
-   - ProgressionManager.java actualizado a import net.minecraft.util.WorldSavePath.
-
-
-5) Implementación v0.1.3 del límite de nivel:
-   - La fuente Kotlin de Cobblemon 1.8.4 define Pokemon.level con setter público.
-   - El setter ajusta nivel y experiencia y limita al maxPokemonLevel global.
-   - El mod solo invoca setLevel(cap) dentro del evento ENTITY_SPAWN cuando el
-     spawner es PlayerSpawner, la misma condición usada para filtrar generaciones.
-   - Esta comprobación de API se basa en el fuente oficial de Cobblemon 1.8.4.
-   - Pendiente: compilar con el entorno local del usuario y probar dentro de Cobbleverse.
-
-
-6) Implementación v0.1.4 del nivel mínimo evolutivo:
-   - Inspeccionado Cobblemon-fabric-1.8.4+1.21.1.jar directamente.
-   - Species y FormData exponen getPreEvolution() y getEvolutions().
-   - Evolution expone getResult() y getRequirements().
-   - LevelRequirement expone getMinLevel().
-   - Los JSON de especie confirman, por ejemplo, Bulbasaur -> Ivysaur con
-     minLevel 16, Rattata -> Raticate con minLevel 20 e Ivysaur -> Venusaur
-     con minLevel 32.
-   - El evento rechaza el spawn si el nivel generado es menor que el mínimo.
-   - Si el level cap configurado es inferior al mínimo evolutivo, también
-     rechaza el spawn en vez de crear un nivel imposible.
-   - Pendiente: compilación en el entorno Windows del usuario y prueba in-game.
+No compilado ni probado en runtime en este entorno. Compilar con Java 21 y
+Cobblemon 1.8.4 en libs/Cobblemon.jar antes de instalar.
