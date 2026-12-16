@@ -33,3 +33,17 @@ Esto valida la ruta de API inspeccionada en el JAR, pero no sustituye una compil
      spawner es PlayerSpawner, la misma condición usada para filtrar generaciones.
    - Esta comprobación de API se basa en el fuente oficial de Cobblemon 1.8.4.
    - Pendiente: compilar con el entorno local del usuario y probar dentro de Cobbleverse.
+
+
+6) Implementación v0.1.4 del nivel mínimo evolutivo:
+   - Inspeccionado Cobblemon-fabric-1.8.4+1.21.1.jar directamente.
+   - Species y FormData exponen getPreEvolution() y getEvolutions().
+   - Evolution expone getResult() y getRequirements().
+   - LevelRequirement expone getMinLevel().
+   - Los JSON de especie confirman, por ejemplo, Bulbasaur -> Ivysaur con
+     minLevel 16, Rattata -> Raticate con minLevel 20 e Ivysaur -> Venusaur
+     con minLevel 32.
+   - El evento rechaza el spawn si el nivel generado es menor que el mínimo.
+   - Si el level cap configurado es inferior al mínimo evolutivo, también
+     rechaza el spawn en vez de crear un nivel imposible.
+   - Pendiente: compilación en el entorno Windows del usuario y prueba in-game.

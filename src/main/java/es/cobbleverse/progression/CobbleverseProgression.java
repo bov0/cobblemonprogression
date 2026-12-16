@@ -37,10 +37,26 @@ public final class CobbleverseProgression implements ModInitializer {
                 return;
             }
 
-            // Only natural PlayerSpawner Pokémon receive the configurable level cap.
+            // Reject evolved species below the level required by Cobblemon's
+            // actual evolution data. This only applies to natural PlayerSpawner spawns.
+            int minimumEvolutionLevel = ProgressionManager.getMinimumEvolutionLevel(pokemon.getPokemon());
+            int generatedLevel = pokemon.getPokemon().getLevel();
+            if (generatedLevel < minimumEvolutionLevel) {
+                event.cancel();
+                return;
+            }
+
+            // Apply the configured cap without creating an impossible level:
+            // if the cap is below the species' evolution minimum, reject the spawn.
             Integer levelCap = ProgressionManager.getLevelCap(server);
-            if (levelCap != null && pokemon.getPokemon().getLevel() > levelCap) {
-                pokemon.getPokemon().setLevel(levelCap);
+            if (levelCap != null) {
+                if (levelCap < minimumEvolutionLevel) {
+                    event.cancel();
+                    return;
+                }
+                if (generatedLevel > levelCap) {
+                    pokemon.getPokemon().setLevel(levelCap);
+                }
             }
         });
     }

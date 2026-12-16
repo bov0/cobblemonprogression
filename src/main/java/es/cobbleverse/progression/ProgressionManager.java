@@ -1,6 +1,14 @@
 package es.cobbleverse.progression;
 
+import com.cobblemon.mod.common.api.pokemon.evolution.Evolution;
+import com.cobblemon.mod.common.api.pokemon.evolution.PreEvolution;
+import com.cobblemon.mod.common.api.pokemon.PokemonProperties;
+import com.cobblemon.mod.common.api.pokemon.requirement.Requirement;
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity;
+import com.cobblemon.mod.common.pokemon.FormData;
+import com.cobblemon.mod.common.pokemon.Pokemon;
+import com.cobblemon.mod.common.pokemon.Species;
+import com.cobblemon.mod.common.pokemon.requirements.LevelRequirement;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.WorldSavePath;
 
@@ -98,6 +106,105 @@ public final class ProgressionManager {
         }
         // Unknown/custom species are left alone rather than accidentally blocking modpack content.
         return 0;
+    }
+
+    /**
+     * Returns the lowest level required by Cobblemon's evolution data for this
+     * exact species/form. Evolutions that do not declare a LevelRequirement
+     * (stones, trades, friendship-only, etc.) do not impose a level floor.
+     */
+    public static int getMinimumEvolutionLevel(Pokemon pokemon) {
+        if (pokemon == null || pokemon.getSpecies() == null) {
+            return 1;
+        }
+
+        FormData currentForm = pokemon.getForm();
+        PreEvolution preEvolution = currentForm != null ? currentForm.getPreEvolution() : null;
+        if (preEvolution == null) {
+            preEvolution = pokemon.getSpecies().getPreEvolution();
+        }
+        if (preEvolution == null || preEvolution.getSpecies() == null) {
+            return 1;
+        }
+
+        Species previousSpecies = preEvolution.getSpecies();
+        java.util.Set<Evolution> possibleEvolutions = new java.util.LinkedHashSet<>();
+        possibleEvolutions.addAll(previousSpecies.getEvolutions());
+        if (preEvolution.getForm() != null) {
+            possibleEvolutions.addAll(preEvolution.getForm().getEvolutions());
+        }
+
+        int lowestPathLevel = Integer.MAX_VALUE;
+        boolean foundMatchingPath = false;
+        boolean hasPathWithoutLevelRequirement = false;
+
+        for (Evolution evolution : possibleEvolutions) {
+            if (!matchesEvolutionResult(evolution.getResult(), pokemon)) {
+                continue;
+            }
+            foundMatchingPath = true;
+
+            int pathMinimum = 1;
+            boolean hasLevelRequirement = false;
+            for (Requirement requirement : evolution.getRequirements()) {
+                if (requirement instanceof LevelRequirement levelRequirement) {
+                    hasLevelRequirement = true;
+                    pathMinimum = Math.max(pathMinimum, levelRequirement.getMinLevel());
+                }
+            }
+
+            if (hasLevelRequirement) {
+                lowestPathLevel = Math.min(lowestPathLevel, pathMinimum);
+            } else {
+                // If at least one valid evolution path has no level condition,
+                // this species/form has no mandatory minimum level.
+                hasPathWithoutLevelRequirement = true;
+            }
+        }
+
+        if (!foundMatchingPath || hasPathWithoutLevelRequirement || lowestPathLevel == Integer.MAX_VALUE) {
+            return 1;
+        }
+        return Math.max(1, lowestPathLevel);
+    }
+
+    private static boolean matchesEvolutionResult(PokemonProperties result, Pokemon target) {
+        if (result == null || result.getSpecies() == null || target.getSpecies() == null) {
+            return false;
+        }
+
+        Species targetSpecies = target.getSpecies();
+        String resultSpecies = normalize(result.getSpecies());
+        String targetName = normalize(targetSpecies.getName());
+        String targetPath = normalize(targetSpecies.getResourceIdentifier().getPath());
+        String targetIdentifier = normalize(targetSpecies.getResourceIdentifier().toString());
+
+        boolean speciesMatches = resultSpecies.equals(targetName)
+                || resultSpecies.equals(targetPath)
+                || resultSpecies.equals(targetIdentifier);
+        if (!speciesMatches) {
+            return false;
+        }
+
+        String resultForm = normalize(result.getForm());
+        FormData targetForm = target.getForm();
+        FormData standardForm = targetSpecies.getStandardForm();
+        String targetFormName = targetForm == null ? "" : normalize(targetForm.getName());
+        String standardFormName = standardForm == null ? "" : normalize(standardForm.getName());
+
+        if (!resultForm.isEmpty()) {
+            return resultForm.equals(targetFormName);
+        }
+        // A result without an explicit form points to the species' standard form.
+        return targetForm == null || targetForm == standardForm
+                || targetFormName.equals(standardFormName);
+    }
+
+    private static String normalize(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "");
     }
 
     private static int clamp(int generation) {

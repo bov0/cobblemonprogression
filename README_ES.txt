@@ -59,3 +59,19 @@ El límite se aplica exclusivamente a entidades generadas por PlayerSpawner, la 
 de spawn natural de Cobblemon. No modifica equipos de entrenadores, Pokémon creados
 por comandos ni otros spawners. El límite se guarda en cobbleprogress.json.
 El comando /cobbleprogress reset reinicia las regiones a Kanto pero conserva el límite.
+
+
+VERSION 0.1.4 - NIVEL MINIMO DE EVOLUCION
+
+El mod consulta los datos de evolución cargados por Cobblemon 1.8.4. Para cada
+spawn natural comprueba la preevolución y las rutas de evolución que conducen a
+la especie/forma generada. Si la ruta requiere un nivel mínimo y el Pokémon
+aparece por debajo de ese nivel, el spawn se cancela (no se sube su nivel).
+
+Si el límite máximo configurado queda por debajo del mínimo evolutivo de una
+especie, esa especie/forma no puede aparecer de forma natural hasta que se suba
+el límite o se desactive. Las evoluciones por piedra, intercambio u otros
+métodos sin LevelRequirement no reciben un mínimo inventado.
+
+Solo se aplica a PlayerSpawner. Los equipos de entrenadores, comandos y otros
+spawners quedan fuera de esta comprobación.

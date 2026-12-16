@@ -48,5 +48,5 @@ if errorlevel 1 (
 )
 
 echo.
-echo MOD COMPILADO: build\libs\cobbleverse-progression-0.1.0.jar
+echo MOD COMPILADO: build\libs\cobbleverse-progression-0.1.4.jar
 pause
