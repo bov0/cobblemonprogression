@@ -1,0 +1,6 @@
+.gradle/
+.tools/
+build/
+run/
+libs/*.jar
+Cobbleverse_Progression_Source_v*/
